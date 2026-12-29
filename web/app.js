@@ -9,10 +9,34 @@ const samples=[
  ['Vote for a venue','Park\nBeach\nCafé']]
 const blank=()=>({title:'',people:'',items:'',kind:-1,history:[],active:null})
 const key='bloom.web.1'
-let db=JSON.parse(localStorage.getItem(key)||'null')||{index:0,list:[blank()]}, b=db.list[db.index],draft,mode
+let saved=localStorage.getItem(key)
+const initial=()=>JSON.parse(saved)||{index:0,list:[blank()]}
+let db=initial(), b=db.list[db.index],draft,mode
+function restore(message){
+ db=initial()
+ b=db.list[db.index]
+ if($('review').open)$('review').close()
+ render()
+ $('msg').textContent=message
+}
 function save(message=''){
- try{localStorage.setItem(key,JSON.stringify(db));$('msg').textContent=message}
- catch{$('msg').textContent='Storage full. Changes are only in this tab.'}
+ try{
+  const latest=localStorage.getItem(key)
+  if(latest!==saved){
+   saved=latest
+   restore('Another tab changed these plans. Latest version loaded. Review your edit again.')
+   return false
+  }
+  db.revision=(db.revision??0)+1
+  const value=JSON.stringify(db)
+  localStorage.setItem(key,value)
+  saved=value
+  $('msg').textContent=message
+  return true
+ }catch{
+  restore('Could not save. The last saved version has been restored.')
+  return false
+ }
 }
 const split=(s,re=/\n/)=>s.split(re).map(x=>x.trim()).filter(Boolean)
 function data(){return {people:split(b.people,/[,\n]/),items:split(b.items)}}
@@ -28,6 +52,9 @@ function render(){
  $('app').innerHTML=`<div class=row><span class=tag>${b.sample?'Sample · ':''}Local canvas</span><button id=undo ${!b.history.length?'disabled':''}>↶ Undo</button></div>
  <h1>${b.active?'Your group plan':'What’s the plan?'}</h1>
  <small>English · Saved in this browser</small>
+ <section><div class=row><strong>Group plans</strong><button id=link>＋ Related plan</button></div>
+ <small>${b.group?'People edits affect every linked plan. Review each plan to update its results.':'Start another plan with the same people and its own items.'}</small>
+ <div class=samples>${db.list.map((x,i)=>b.group&&x.group===b.group&&x!==b?`<button data-plan="${i}">${esc(x.title||'Canvas '+(i+1))}</button>`:'').join('')}</div></section>
  ${b.active?'<section id=result></section>':''}
  <section><label>Plan name<input id=title maxlength=100 placeholder="Split dinner expenses" value="${esc(b.title)}"></label>
  <label>People <small>· comma separated</small><textarea rows=2 id=people placeholder="Nila, Ravi, Mal">${esc(b.people)}</textarea></label>
@@ -48,8 +75,11 @@ function render(){
  suggest()
  for(let id of ['title','people','items'])$(id).oninput=e=>{
  b[id]=e.target.value
+ if(id==='people'&&b.group){
+  for(const plan of db.list)if(plan.group===b.group)plan.people=b.people
+ }
  if(id==='title')$('boards').selectedOptions[0].textContent=b.title||'Canvas '+(db.index+1)
- suggest();save();if(b.active)$('stale').hidden=false
+ suggest();if(save()&&b.active)$('stale').hidden=false
  }
  $('kind').onchange=e=>{b.kind=+e.target.value;suggest();save()}
  $('open').onclick=()=>openReview(suggested())
@@ -60,6 +90,14 @@ function render(){
  openReview(i)
  }
  document.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{let i=+el.dataset.s;add({...blank(),sample:true,title:samples[i][0],people:'Nila, Ravi, Mal, Dev, Asha',items:samples[i][1]})})
+ $('link').onclick=()=>{
+  const {people}=data()
+  if(!people.length||people.length>100||new Set(people).size!==people.length)
+   return fail('Enter 1 to 100 distinct people before linking a plan.')
+  b.group??=db.list.length+1
+  add({...blank(),people:b.people,group:b.group})
+ }
+ document.querySelectorAll('[data-plan]').forEach(el=>el.onclick=()=>switchTo(+el.dataset.plan))
  $('undo').onclick=()=>{b.active=b.history.pop();save('Undone. Your lists are unchanged.');render()}
 }
 function add(x){db.index=db.list.push(x)-1;switchTo(db.index)}
@@ -109,6 +147,7 @@ function openReview(i){
  return i<2&&m?{label:m[1],n:Math.round(Number(m[2])*(i===0?100:1)),skip:[],payer:0,valid:i===0||!m[2].includes('.') }:{label:x}
  })
  if(i<2&&rows.some(r=>!r.valid||!r.n||r.n>1e12))return fail(hints[i]+' Enter positive numbers without commas.')
+ const base=saved,canvas=b
  mode=i
  draft={i,people,rows,votes:people.map(()=>-1),done:[],source:[b.title,b.people,b.items]}
  const warning=carryChoices(b.active,draft)
@@ -131,7 +170,14 @@ function openReview(i){
  refresh()
  }
  $('back').onclick=()=>$('review').close()
- $('apply').onclick=()=>{if(!$('review').open||$('apply').disabled)return;$('review').close();commit(draft);render();window.scrollTo(0,0)}
+ $('apply').onclick=()=>{if(!$('review').open||$('apply').disabled)return
+  $('review').close()
+  if(base!==saved||canvas!==b){
+   $('msg').textContent='Plan changed. Open a new preview.'
+   return
+  }
+  if(commit(draft)){render();window.scrollTo(0,0)}
+ }
  refresh();$('review').showModal();$('review').scrollTop=0
 }
 const money=n=>'Rs '+(n/100).toFixed(2)
@@ -172,7 +218,7 @@ function refresh(){
  $('apply').disabled=bad||$('acceptLoss')?.checked===false
  $('out').innerHTML=bad?'Include at least one person for each expense.':summary(draft)
 }
-function commit(a){b.history.push(b.active);if(b.history.length>30)b.history.shift();b.active=a;save('Saved locally · Undo available')}
+function commit(a){b.history.push(b.active);if(b.history.length>30)b.history.shift();b.active=a;return save('Saved locally · Undo available')}
 function show(){
  let a=b.active
  $('result').innerHTML=`<h2>${names[a.i]}</h2><p id=stale ${JSON.stringify(a.source)===JSON.stringify([b.title,b.people,b.items])?'hidden':''}>Lists changed. Review to update this plan. Matching entries keep their choices. Undo restores the prior plan.</p><div id=totals>${summary(a)}</div>`+
@@ -181,7 +227,7 @@ function show(){
  let t=e.target,j=+t.dataset.j,c=structuredClone(b.active)
  if(c.i===4)c.votes[j]=+t.value
  else c.done=t.checked?[...c.done,j]:c.done.filter(x=>x!==j)
- commit(c);$('totals').innerHTML=summary(c)
+ if(commit(c))$('totals').innerHTML=summary(c)
  }
 }
 WebAssembly.instantiateStreaming(fetch('plans.wasm'),{}).then(({instance})=>{

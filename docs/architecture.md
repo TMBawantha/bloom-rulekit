@@ -36,3 +36,9 @@ These are research pointers, not installed dependencies or security guarantees.
 - [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs) for schema constraints.
 - [CEL](https://cel.dev/overview/cel-overview), [Excel recalculation](https://learn.microsoft.com/en-us/office/client-developer/excel/excel-recalculation) and [JSON Forms](https://jsonforms.io/examples/gen-uischema) for expressions, dependency ordering and generated controls.
 - [SQLite](https://www.sqlite.org/whentouse.html) for single-writer constraints.
+
+## Linked canvases and saving
+
+Related plans share a group number allocated from the append-only canvas list. A people edit copies the text to every member of that group in one stored snapshot. Each applied result keeps the original inputs until reviewed again. A new standalone canvas has no group.
+
+Every save including Undo advances the stored revision. Apply checks the canvas and the snapshot captured when the preview opened. Before writing, the editor compares storage with its last snapshot. On conflict it loads the newer state and discards the attempted edit. A storage write failure rolls back to the last saved state. The read and write are separate operations, so simultaneous writers can still race. Use one editing tab.

@@ -27,3 +27,9 @@ No account or model is needed for this preview. Use sample data. The browser sto
 
 - [Architecture, input examples and trust boundaries](docs/architecture.md)
 - [Verification steps and open tests](docs/testing.md)
+
+## Plan a second activity with the same group
+
+Open Dinner and apply the split. Select **Related plan**, name it Vote for a venue, enter one venue per line and choose Voting. Review and apply. Use the group buttons to switch between the two plans.
+
+Changing people updates all linked lists. Each plan keeps its own items, result and Undo history. Review each changed plan before relying on its result. Undo restores a previous result without reverting the group list. Use **New canvas** for an independent group.
