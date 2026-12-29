@@ -118,7 +118,11 @@ function render(){
   add({...blank(),people:b.people,group:b.group})
  }
  document.querySelectorAll('[data-plan]').forEach(el=>el.onclick=()=>switchTo(+el.dataset.plan))
- $('undo').onclick=()=>{b.active=b.history.pop();save('Undone. Your lists are unchanged.');render()}
+ $('undo').onclick=function undo(){
+  if($('undo').onclick!==undo||!b.history.length)return
+  b.active=b.history.pop()
+  if(save('Undone. Your lists are unchanged.'))render()
+ }
 }
 function add(x){db.index=db.list.push(x)-1;switchTo(db.index)}
 function switchTo(i){db.index=i;b=db.list[i];save();render();window.scrollTo(0,0)}
@@ -250,7 +254,7 @@ function show(){
  if(commit(c))$('totals').innerHTML=summary(c)
  }
 }
-WebAssembly.instantiateStreaming(fetch('plans.wasm'),{}).then(({instance})=>{
+const session=WebAssembly.instantiateStreaming(fetch('plans.wasm'),{}).then(({instance})=>{
  engine=instance.exports
  engine.__wasm_call_ctors?.()
  if(!globalThis.navigator?.locks){render();return}

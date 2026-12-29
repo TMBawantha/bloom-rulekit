@@ -15,7 +15,7 @@ function load() {
         showModal(){this.open = true}, close(){this.open = false}
       }
     }},
-    localStorage: {getItem:k=>storage.get(k), setItem:(k,v)=>storage.set(k,v)},
+    localStorage: {getItem:k=>storage.get(k)??null, setItem:(k,v)=>storage.set(k,v)},
     window: {scrollTo(){}}, structuredClone,
     fetch:()=>new Response(bytes, {headers:{'Content-Type':'application/wasm'}}),
     WebAssembly
@@ -24,7 +24,8 @@ function load() {
 }
 async function run(){
   let js = load()
-  await js(source)
+  js(source)
+  await js('session')
   assert.ok(js('engine?.evaluate'))
   const expected = ['Gets Rs 2655.00','Van · 3/3','Nila, Mal, Asha','0 / 3','0 votes']
   for (const [i, value] of expected.entries()){
@@ -36,9 +37,25 @@ async function run(){
   js("b.people+=',Sam'; b.items='Beach\\nPark\\nCafé'; openReview(4)")
   elements.apply.onclick()
   js = load()
-  await js(source)
+  js(source)
+  await js('session')
   assert.deepEqual(Array.from(js('b.active.votes')), [0,-1,-1,-1,-1,-1])
   assert.match(elements.result.innerHTML,/Beach<\/span><b>1 vote</)
-  console.log('Five Wasm plans and vote persistence passed')
+  const oldUndo = elements.undo.onclick
+  const latest = JSON.parse(js('saved'))
+  latest.revision++
+  latest.list[0].title = 'Updated elsewhere'
+  storage.set(js('key'), JSON.stringify(latest))
+  oldUndo()
+  assert.equal(js('b.title'), 'Updated elsewhere')
+  assert.equal(js('JSON.stringify(db)'), JSON.stringify(latest))
+  oldUndo()
+  assert.equal(js('JSON.stringify(db)'), JSON.stringify(latest))
+  elements.undo.onclick()
+  assert.equal(js('db.revision'), latest.revision + 1)
+  assert.equal(js('b.active.votes[0]'), 1)
+  assert.equal(js('b.title'), 'Updated elsewhere')
+  assert.equal(js('saved'), storage.get(js('key')))
+  console.log('Five Wasm plans, vote persistence and stale undo passed')
 }
 run().catch(error=>{ console.error(error); process.exitCode=1 })

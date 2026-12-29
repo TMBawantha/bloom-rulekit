@@ -39,3 +39,5 @@ The arithmetic sums to zero. Keep the separate three-person expectation (+1950, 
 - Benchmark 1,000 registered rules in the runtime, separately from the UI input limit. Record runtime build, hardware, fixture, warmup, trial count, median and p95 elapsed time. No measurements yet.
 
 No browser execution of Blood, Ollama integration or independent browser retest is claimed here.
+
+The Node smoke check simulates a competing storage update without Web Locks. Undo must load the newer canvas, ignore the old button and restore the previous vote exactly once on a fresh click.
