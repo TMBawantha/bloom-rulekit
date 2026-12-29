@@ -66,6 +66,38 @@ function add(x){db.index=db.list.push(x)-1;switchTo(db.index)}
 function switchTo(i){db.index=i;b=db.list[i];save();render();window.scrollTo(0,0)}
 $('boards').onchange=e=>e.target.value==='new'?add(blank()):switchTo(+e.target.value)
 function fail(t){$('error').textContent=t;$('error').scrollIntoView({block:'center'})}
+// Remap from the applied snapshot, never from the editable text or history.
+function carryChoices(old,next){
+ if(!old)return ''
+ if(old.i!==next.i)return 'Changing plan type replaces the current plan and its choices.'
+ const person=old.people.map(name=>next.people.indexOf(name))
+ const keys=a=>a.i===0?split(a.source[2]):a.rows.map(r=>r.label)
+ const incoming=keys(next)
+ const item=keys(old).map((key,j)=>{
+  const exact=incoming.indexOf(key)
+  if(exact>=0||next.i!==0)return exact
+  // A price edit is safe only for a unique expense label on both sides.
+  const same=r=>r.label===old.rows[j].label
+  return old.rows.filter(same).length===1&&next.rows.filter(same).length===1?next.rows.findIndex(same):-1
+ })
+ const missing=[]
+ person.forEach((k,j)=>{
+  if(k<0)missing.push(old.people[j])
+  else if(next.i===4)next.votes[k]=item[old.votes[j]]??-1
+ })
+ item.forEach((k,j)=>{
+  const prev=old.rows[j]
+  if(k<0){missing.push(keys(old)[j]);return}
+  if(next.i===3&&old.done.includes(j))next.done.push(k)
+  if(next.i===0){
+   const row=next.rows[k]
+   row.payer=person[prev.payer]>=0?person[prev.payer]:0
+   row.skip=prev.skip.map(x=>person[x]).filter(x=>x>=0)
+  }
+ })
+ return missing.length?'No match for '+missing.join(', ')+'. Applying drops their previous choices.'+
+  (next.i===0?' Check exclusions and payers. Missing payers default to '+next.people[0]+'.':''):''
+}
 function openReview(i){
  let {people,items}=data()
  if(!people.length||new Set(people).size!==people.length)return fail('Add people with distinct names.')
@@ -79,21 +111,27 @@ function openReview(i){
  if(i<2&&rows.some(r=>!r.valid||!r.n||r.n>1e12))return fail(hints[i]+' Enter positive numbers without commas.')
  mode=i
  draft={i,people,rows,votes:people.map(()=>-1),done:[],source:[b.title,b.people,b.items]}
- if(b.active?.i===i&&JSON.stringify(b.active.source.slice(1))===JSON.stringify(draft.source.slice(1)))draft={...structuredClone(b.active),source:draft.source}
- else if(i===0&&b.sample&&b.items===samples[0][1]&&people.length===5){rows[1].skip=[4];rows[1].payer=1}
+ const warning=carryChoices(b.active,draft)
+ if(!b.active&&i===0&&b.sample&&b.items===samples[0][1]){
+  const payer=people.indexOf('Ravi'),excluded=people.indexOf('Asha')
+  if(payer>=0)rows[1].payer=payer
+  if(excluded>=0)rows[1].skip=[excluded]
+ }
  $('error').textContent=''
  $('review').innerHTML=`<div class=row><span class=tag>Preview only</span><button id=back>Back</button></div><h2 id=heading>${names[i]}</h2>
  <p>${['Each payer gets full credit. Excluded people skip that item. Extra cents go in list order.','Seats fill in list order. Drivers are outside the list.','People alternate teams in list order.','Check off tasks after applying.','Each person can pick one option after applying. Votes are visible.'][i]}</p>
  ${i===0?rows.map((r,j)=>`<details><summary>${esc(r.label)} · ${money(r.n)}<br><span id="desc${j}"></span></summary><label>Paid by<select data-paid="${j}">${opts(people,r.payer)}</select></label>Exclude from this item${people.map((x,k)=>`<label><input type=checkbox data-row="${j}" value="${k}" ${r.skip.includes(k)?'checked':''}>${esc(x)}</label>`).join('')}</details>`).join(''):''}
- <output id=out></output><button id=apply class=action>Apply plan</button>`
+ <output id=out></output>
+ ${warning?`<p role=alert>${esc(warning)} Undo restores the previous plan.</p><label><input type=checkbox id=acceptLoss>Replace the previous plan</label>`:''}<button id=apply class=action>Apply plan</button>`
  $('review').onchange=e=>{
  let t=e.target,d=t.dataset
+ if(t.id==='acceptLoss')return refresh()
  if(d.paid!=null)draft.rows[d.paid].payer=+t.value
  else{let r=draft.rows[d.row];r.skip=t.checked?[...r.skip,+t.value]:r.skip.filter(x=>x!==+t.value)}
  refresh()
  }
  $('back').onclick=()=>$('review').close()
- $('apply').onclick=()=>{if(!$('review').open)return;$('review').close();commit(draft);render();window.scrollTo(0,0)}
+ $('apply').onclick=()=>{if(!$('review').open||$('apply').disabled)return;$('review').close();commit(draft);render();window.scrollTo(0,0)}
  refresh();$('review').showModal();$('review').scrollTop=0
 }
 const money=n=>'Rs '+(n/100).toFixed(2)
@@ -131,13 +169,13 @@ function refresh(){
  $('desc'+j).textContent=draft.people[r.payer]+' paid · '+(r.skip.length?'Excludes '+r.skip.map(k=>draft.people[k]).join(', '):'Everyone shares')
  if(r.skip.length===draft.people.length)bad=true
  })
- $('apply').disabled=bad
+ $('apply').disabled=bad||$('acceptLoss')?.checked===false
  $('out').innerHTML=bad?'Include at least one person for each expense.':summary(draft)
 }
 function commit(a){b.history.push(b.active);if(b.history.length>30)b.history.shift();b.active=a;save('Saved locally · Undo available')}
 function show(){
  let a=b.active
- $('result').innerHTML=`<h2>${names[a.i]}</h2><p id=stale ${JSON.stringify(a.source)===JSON.stringify([b.title,b.people,b.items])?'hidden':''}>Lists changed. Review to update this plan. Changed lists reset choices. Undo restores the prior plan.</p><div id=totals>${summary(a)}</div>`+
+ $('result').innerHTML=`<h2>${names[a.i]}</h2><p id=stale ${JSON.stringify(a.source)===JSON.stringify([b.title,b.people,b.items])?'hidden':''}>Lists changed. Review to update this plan. Matching entries keep their choices. Undo restores the prior plan.</p><div id=totals>${summary(a)}</div>`+
  (a.i===3?a.rows.map((r,j)=>`<label><input type=checkbox data-j="${j}" ${a.done.includes(j)?'checked':''}>${esc(r.label)}</label>`).join(''):a.i===4?a.people.map((x,j)=>`<label>${esc(x)}<select data-j="${j}"><option value="-1">No vote</option>${opts(a.rows.map(r=>r.label),a.votes[j])}</select></label>`).join(''):'')
  $('result').onchange=e=>{
  let t=e.target,j=+t.dataset.j,c=structuredClone(b.active)

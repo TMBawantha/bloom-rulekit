@@ -2,7 +2,7 @@
 
 ## Checked locally
 
-Blood 0.0.26 passed type checking and six VM tests covering the dinner balances, rounding and exclusions, seat overflow, team rotation, tasks and voting. JavaScript syntax passed. The WebAssembly build stopped at missing Clang. No integrated browser run or timing results are available.
+Blood 0.0.26 passed type checking and six VM tests covering the dinner balances, rounding and exclusions, seat overflow, team rotation, tasks and voting. JavaScript syntax passed. The WebAssembly build passed with Clang and wasm-ld 18.1.8. Run `node tests/web-smoke.cjs` after building. It runs the actual module through the frontend adapter with simulated document and storage objects, checks all five previews and applies, then verifies a vote survives a new participant, reordered options and reload. Matching relies on unchanged names and labels. A real browser retest and timing results remain pending.
 
 ## Reported manual browser checks
 

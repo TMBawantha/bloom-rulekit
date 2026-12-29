@@ -2,16 +2,17 @@
 
 Bloom turns lists of people and items into a plan you can review before applying. The project is experimental.
 
-The local branch implements expenses, seat allocation, teams, checklists and voting in Blood. Ollama remains optional future work.
+This branch implements expenses, seat allocation, teams, checklists and voting in Blood. Ollama remains optional future work.
 
 ## Check the rules and build offline
 
-Use Blood 0.0.26 with its bundled std-store. The virtual machine tests need no browser. Building the browser module also requires Clang 16+ and wasm-ld. The browser build remains unverified.
+Use Blood 0.0.26 with its bundled std-store. The virtual machine tests need no browser. Building the browser module also requires Clang 16+ and wasm-ld. Verified on Linux ARM64 with Clang and wasm-ld 18.1.8 on PATH. Use Node.js 22+ for the smoke test.
 
 ```sh
 blood check
 blood test --engine vm
 blood build plans --target wasm32-unknown-unknown --emit cdylib -o web/plans.wasm
+node tests/web-smoke.cjs
 ```
 
 Only after a successful build, serve the web folder with Python 3.
