@@ -47,6 +47,18 @@ function infer(){
 function suggested(){let k=infer();return b.kind>=0?b.kind:k>=0?k:/\d$/.test(b.items.trim())?0:b.items.trim()?3:2}
 const opts=(arr,n)=>arr.map((x,i)=>`<option value="${i}" ${i===n?'selected':''}>${esc(x)}</option>`).join('')
 const hints=['One expense per line, e.g. Rice 1200. Use LKR.','One vehicle and available seat count per line, e.g. Van 5.','One team name per line. Leave empty for two teams.','One task per line.','One voting option per line.']
+function planStatus(plan){
+ if(!plan.active)return 'Draft'
+ const current=[plan.title,plan.people,plan.items]
+ return JSON.stringify(plan.active.source)===JSON.stringify(current)?'Applied':'Review needed'
+}
+function updateGroup(){
+ if(!b.group)return
+ document.querySelectorAll('[data-plan]').forEach(el=>{
+  const i=Number(el.dataset.plan), plan=db.list[i]
+  el.textContent=(plan.title||'Canvas '+(i+1))+' · '+planStatus(plan)
+ })
+}
 function render(){
  $('boards').innerHTML=opts(db.list.map((x,i)=>x.title||'Canvas '+(i+1)),db.index)+'<option value="new">＋ New canvas</option>'
  $('app').innerHTML=`<div class=row><span class=tag>${b.sample?'Sample · ':''}Local canvas</span><button id=undo ${!b.history.length?'disabled':''}>↶ Undo</button></div>
@@ -54,7 +66,8 @@ function render(){
  <small>English · Saved in this browser</small>
  <section><div class=row><strong>Group plans</strong><button id=link>＋ Related plan</button></div>
  <small>${b.group?'People edits affect every linked plan. Review each plan to update its results.':'Start another plan with the same people and its own items.'}</small>
- <div class=samples>${db.list.map((x,i)=>b.group&&x.group===b.group&&x!==b?`<button data-plan="${i}">${esc(x.title||'Canvas '+(i+1))}</button>`:'').join('')}</div></section>
+ <div class=samples>${db.list.map((x,i)=>b.group&&x.group===b.group?`<button data-plan="${i}" ${x===b?"disabled":""}>${esc(x.title||'Canvas '+(i+1))}</button>`:'').join('')}</div>
+ ${b.group?'<button id=detach>Unlink this plan and keep its people</button>':''}</section>
  ${b.active?'<section id=result></section>':''}
  <section><label>Plan name<input id=title maxlength=100 placeholder="Split dinner expenses" value="${esc(b.title)}"></label>
  <label>People <small>· comma separated</small><textarea rows=2 id=people placeholder="Nila, Ravi, Mal">${esc(b.people)}</textarea></label>
@@ -79,7 +92,7 @@ function render(){
   for(const plan of db.list)if(plan.group===b.group)plan.people=b.people
  }
  if(id==='title')$('boards').selectedOptions[0].textContent=b.title||'Canvas '+(db.index+1)
- suggest();if(save()&&b.active)$('stale').hidden=false
+ updateGroup();suggest();if(save()&&b.active)$('stale').hidden=false
  }
  $('kind').onchange=e=>{b.kind=+e.target.value;suggest();save()}
  $('open').onclick=()=>openReview(suggested())
@@ -90,6 +103,13 @@ function render(){
  openReview(i)
  }
  document.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{let i=+el.dataset.s;add({...blank(),sample:true,title:samples[i][0],people:'Nila, Ravi, Mal, Dev, Asha',items:samples[i][1]})})
+ updateGroup()
+ if(b.group)$('detach').onclick=()=>{
+  const peers=db.list.filter(x=>x!==b&&x.group===b.group)
+  delete b.group
+  if(peers.length===1)delete peers[0].group
+  if(save('Plan unlinked. People and results kept.'))render()
+ }
  $('link').onclick=()=>{
   const {people}=data()
   if(!people.length||people.length>100||new Set(people).size!==people.length)
@@ -233,5 +253,19 @@ function show(){
 WebAssembly.instantiateStreaming(fetch('plans.wasm'),{}).then(({instance})=>{
  engine=instance.exports
  engine.__wasm_call_ctors?.()
- render()
+ if(!globalThis.navigator?.locks){render();return}
+ $('boards').disabled=true
+ return navigator.locks.request(key,{ifAvailable:true},lock=>{
+  if(!lock){
+   $('msg').textContent='Bloom is open in another tab. Close it and reload here to edit.'
+   return
+  }
+  saved=localStorage.getItem(key)
+  db=initial()
+  b=db.list[db.index]
+  $('boards').disabled=false
+  render()
+  return new Promise(resolve=>window.addEventListener('pagehide',()=>resolve(),{once:true}))
+ })
 }).catch(()=>{$('msg').textContent='Cannot start Bloom. Check the Blood WebAssembly build and browser console.'})
+window.addEventListener?.('pageshow',event=>{if(event.persisted)window.location.reload()})

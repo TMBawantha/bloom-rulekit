@@ -33,3 +33,5 @@ No account or model is needed for this preview. Use sample data. The browser sto
 Open Dinner and apply the split. Select **Related plan**, name it Vote for a venue, enter one venue per line and choose Voting. Review and apply. Use the group buttons to switch between the two plans.
 
 Changing people updates all linked lists. Each plan keeps its own items, result and Undo history. Review each changed plan before relying on its result. Undo restores a previous result without reverting the group list. Use **New canvas** for an independent group.
+
+Group buttons show Draft, Applied or Review needed. Unlink keeps the current roster, results and history while stopping future roster updates. Use one editing tab. If another tab holds the editor lock, close it and reload.
