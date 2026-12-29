@@ -1,0 +1,153 @@
+'use strict'
+const $=id=>document.getElementById(id), esc=x=>String(x).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const types=['expenses','seats','teams','checklist','vote'],names=['Dinner','Vehicle seats','Teams','Party checklist','Voting']
+const samples=[
+ ['Split dinner expenses','Rice 3600\nJuice 900'],
+ ['Van seats','Van 3\nCar 2'],
+ ['Two teams','Green\nOrange'],
+ ['Birthday party','Cake\nDecorations\nPlaylist'],
+ ['Vote for a venue','Park\nBeach\nCafé']]
+const blank=()=>({title:'',people:'',items:'',kind:-1,history:[],active:null})
+const key='bloom.web.1'
+let db=JSON.parse(localStorage.getItem(key)||'null')||{index:0,list:[blank()]}, b=db.list[db.index],draft,mode
+function save(message=''){
+ try{localStorage.setItem(key,JSON.stringify(db));$('msg').textContent=message}
+ catch{$('msg').textContent='Storage full. Changes are only in this tab.'}
+}
+const split=(s,re=/\n/)=>s.split(re).map(x=>x.trim()).filter(Boolean)
+function data(){return {people:split(b.people,/[,\n]/),items:split(b.items)}}
+function infer(){
+ const s=(b.title+' '+b.items).toLowerCase()
+ return [/dinner|split|expense|bill/,/van|seat|bus|car\b|trip/,/team|group/,/party|task|check/,/vot|poll/].findIndex(r=>r.test(s))
+}
+function suggested(){let k=infer();return b.kind>=0?b.kind:k>=0?k:/\d$/.test(b.items.trim())?0:b.items.trim()?3:2}
+const opts=(arr,n)=>arr.map((x,i)=>`<option value="${i}" ${i===n?'selected':''}>${esc(x)}</option>`).join('')
+const hints=['One expense per line, e.g. Rice 1200. Use LKR.','One vehicle and available seat count per line, e.g. Van 5.','One team name per line. Leave empty for two teams.','One task per line.','One voting option per line.']
+function render(){
+ $('boards').innerHTML=opts(db.list.map((x,i)=>x.title||'Canvas '+(i+1)),db.index)+'<option value="new">＋ New canvas</option>'
+ $('app').innerHTML=`<div class=row><span class=tag>${b.sample?'Sample · ':''}Local canvas</span><button id=undo ${!b.history.length?'disabled':''}>↶ Undo</button></div>
+ <h1>${b.active?'Your group plan':'What’s the plan?'}</h1>
+ <small>English · Saved in this browser</small>
+ ${b.active?'<section id=result></section>':''}
+ <section><label>Plan name<input id=title maxlength=100 placeholder="Split dinner expenses" value="${esc(b.title)}"></label>
+ <label>People <small>· comma separated</small><textarea rows=2 id=people placeholder="Nila, Ravi, Mal">${esc(b.people)}</textarea></label>
+ <label>Items <small>· one per line</small><textarea rows=3 id=items placeholder="Rice 1200&#10;Tea 300">${esc(b.items)}</textarea></label>
+ <small id=hint></small></section>
+ <section class=mint><span class=tag id=reason></span><select aria-label="Plan type" id=kind></select><button class=action id=open>Review plan →</button></section>
+ <div class=tag>Try a sample · opens separately</div><div class=samples>${names.map((x,i)=>`<button data-s="${i}">${x}</button>`).join('')}</div>
+ <details><summary>Preview planner JSON</summary><p>Only the plan type is read. Nothing is sent or run.</p><label>Proposal<textarea id=json placeholder='{"type":"expenses"}'></textarea></label><small>${types.join(' · ')}</small><button id=preview class=action>Preview proposal</button></details>
+ <p id=error role=alert></p>`
+ if(b.active)show()
+ function suggest(){
+ let i=suggested()
+ if(!b.title.trim()&&!b.items.trim()&&!b.people.trim()&&b.kind<0){$('kind').innerHTML='<option value="-1">Choose a plan</option>'+opts(names,-1);$('hint').textContent='Add a name or items to get a suggestion.';$('reason').textContent='Plan type';return}
+ $('kind').innerHTML=opts(names,i)
+ $('reason').textContent=b.kind>=0?'Your choice':infer()>=0?'Suggested from your words':'Suggested from your list'
+ $('hint').textContent=hints[i]
+ }
+ suggest()
+ for(let id of ['title','people','items'])$(id).oninput=e=>{
+ b[id]=e.target.value
+ if(id==='title')$('boards').selectedOptions[0].textContent=b.title||'Canvas '+(db.index+1)
+ suggest();save();if(b.active)$('stale').hidden=false
+ }
+ $('kind').onchange=e=>{b.kind=+e.target.value;suggest();save()}
+ $('open').onclick=()=>openReview(suggested())
+ $('preview').onclick=()=>{
+ let i=-1
+ try{let obj=JSON.parse($('json').value);if(Object.keys(obj).length===1)i=types.indexOf(obj.type)}catch{}
+ if(i<0)return fail('Use only a supported type, for example {"type":"vote"}.')
+ openReview(i)
+ }
+ document.querySelectorAll('[data-s]').forEach(el=>el.onclick=()=>{let i=+el.dataset.s;add({...blank(),sample:true,title:samples[i][0],people:'Nila, Ravi, Mal, Dev, Asha',items:samples[i][1]})})
+ $('undo').onclick=()=>{b.active=b.history.pop();save('Undone. Your lists are unchanged.');render()}
+}
+function add(x){db.index=db.list.push(x)-1;switchTo(db.index)}
+function switchTo(i){db.index=i;b=db.list[i];save();render();window.scrollTo(0,0)}
+$('boards').onchange=e=>e.target.value==='new'?add(blank()):switchTo(+e.target.value)
+function fail(t){$('error').textContent=t;$('error').scrollIntoView({block:'center'})}
+function openReview(i){
+ let {people,items}=data()
+ if(!people.length||new Set(people).size!==people.length)return fail('Add people with distinct names.')
+ if(i===2&&!items.length)items=['A','B']
+ if(!items.length||([2,4].includes(i)&&items.length<2)||new Set(items).size!==items.length)return fail('Add distinct items. Teams and voting need at least two options.')
+ if(people.length>100||items.length>100)return fail('Use up to 100 people and 100 items.')
+ let rows=items.map(x=>{
+ let m=x.match(/^(.+?)\s+(\d+(?:\.\d{1,2})?)$/)
+ return i<2&&m?{label:m[1],n:Math.round(Number(m[2])*(i===0?100:1)),skip:[],payer:0,valid:i===0||!m[2].includes('.') }:{label:x}
+ })
+ if(i<2&&rows.some(r=>!r.valid||!r.n||r.n>1e12))return fail(hints[i]+' Enter positive numbers without commas.')
+ mode=i
+ draft={i,people,rows,votes:people.map(()=>-1),done:[],source:[b.title,b.people,b.items]}
+ if(b.active?.i===i&&JSON.stringify(b.active.source.slice(1))===JSON.stringify(draft.source.slice(1)))draft={...structuredClone(b.active),source:draft.source}
+ else if(i===0&&b.sample&&b.items===samples[0][1]&&people.length===5){rows[1].skip=[4];rows[1].payer=1}
+ $('error').textContent=''
+ $('review').innerHTML=`<div class=row><span class=tag>Preview only</span><button id=back>Back</button></div><h2 id=heading>${names[i]}</h2>
+ <p>${['Each payer gets full credit. Excluded people skip that item. Extra cents go in list order.','Seats fill in list order. Drivers are outside the list.','People alternate teams in list order.','Check off tasks after applying.','Each person can pick one option after applying. Votes are visible.'][i]}</p>
+ ${i===0?rows.map((r,j)=>`<details><summary>${esc(r.label)} · ${money(r.n)}<br><span id="desc${j}"></span></summary><label>Paid by<select data-paid="${j}">${opts(people,r.payer)}</select></label>Exclude from this item${people.map((x,k)=>`<label><input type=checkbox data-row="${j}" value="${k}" ${r.skip.includes(k)?'checked':''}>${esc(x)}</label>`).join('')}</details>`).join(''):''}
+ <output id=out></output><button id=apply class=action>Apply plan</button>`
+ $('review').onchange=e=>{
+ let t=e.target,d=t.dataset
+ if(d.paid!=null)draft.rows[d.paid].payer=+t.value
+ else{let r=draft.rows[d.row];r.skip=t.checked?[...r.skip,+t.value]:r.skip.filter(x=>x!==+t.value)}
+ refresh()
+ }
+ $('back').onclick=()=>$('review').close()
+ $('apply').onclick=()=>{if(!$('review').open)return;$('review').close();commit(draft);render();window.scrollTo(0,0)}
+ refresh();$('review').showModal();$('review').scrollTop=0
+}
+const money=n=>'Rs '+(n/100).toFixed(2)
+const line=(x,y)=>`<div class="row line"><span>${esc(x)}</span><b>${esc(y)}</b></div>`
+let engine
+function summary(a){
+ const {i,people:p,rows:r}=a
+ const data=[
+  ()=>r.flatMap(x=>[x.n,x.payer,...p.map((_,k)=>Number(x.skip.includes(k)))]),
+  ()=>r.map(x=>x.n),()=>[],()=>r.map((_,j)=>Number(a.done.includes(j))),()=>a.votes
+ ][i]()
+ const length=i>=3?r.length:p.length
+ const bytes=(length+data.length)*8
+ const ptr=engine.blood_alloc(bytes,16)>>>0
+ if(!ptr)throw Error('Allocation failed')
+ try{
+  const output=ptr+data.length*8
+  new BigInt64Array(engine.memory.buffer,ptr,data.length).set(data.map(BigInt))
+  const total=Number(engine.evaluate(BigInt(i),BigInt(p.length),BigInt(r.length),ptr,data.length,output,length))
+  if(total<0)throw Error('Invalid plan')
+  const values=Array.from(new BigInt64Array(engine.memory.buffer,output,length),Number)
+  if(i===0)return line('Total',money(total))+p.map((x,k)=>line(x,values[k]?(values[k]>0?'Gets ':'Owes ')+money(Math.abs(values[k])):'Settled')).join('')
+  if(i===3)return line('Completed',total+' / '+r.length)+r.map((x,j)=>line(x.label,p[values[j]])).join('')
+  if(i===4)return r.map((x,j)=>line(x.label,values[j]+(values[j]===1?' vote':' votes'))).join('')
+  const group=j=>p.filter((_,k)=>values[k]===j)
+  return r.map((x,j)=>{
+   const members=group(j)
+   return line(x.label+(i===1?' · '+members.length+'/'+x.n:''),members.join(', ')||'Empty')
+  }).join('')+(values.includes(-1)?line('Waiting',group(-1).join(', ')):'')
+ }finally{engine.blood_free(ptr,bytes)}
+}
+function refresh(){
+ let bad=false
+ if(mode===0)draft.rows.forEach((r,j)=>{
+ $('desc'+j).textContent=draft.people[r.payer]+' paid · '+(r.skip.length?'Excludes '+r.skip.map(k=>draft.people[k]).join(', '):'Everyone shares')
+ if(r.skip.length===draft.people.length)bad=true
+ })
+ $('apply').disabled=bad
+ $('out').innerHTML=bad?'Include at least one person for each expense.':summary(draft)
+}
+function commit(a){b.history.push(b.active);if(b.history.length>30)b.history.shift();b.active=a;save('Saved locally · Undo available')}
+function show(){
+ let a=b.active
+ $('result').innerHTML=`<h2>${names[a.i]}</h2><p id=stale ${JSON.stringify(a.source)===JSON.stringify([b.title,b.people,b.items])?'hidden':''}>Lists changed. Review to update this plan. Changed lists reset choices. Undo restores the prior plan.</p><div id=totals>${summary(a)}</div>`+
+ (a.i===3?a.rows.map((r,j)=>`<label><input type=checkbox data-j="${j}" ${a.done.includes(j)?'checked':''}>${esc(r.label)}</label>`).join(''):a.i===4?a.people.map((x,j)=>`<label>${esc(x)}<select data-j="${j}"><option value="-1">No vote</option>${opts(a.rows.map(r=>r.label),a.votes[j])}</select></label>`).join(''):'')
+ $('result').onchange=e=>{
+ let t=e.target,j=+t.dataset.j,c=structuredClone(b.active)
+ if(c.i===4)c.votes[j]=+t.value
+ else c.done=t.checked?[...c.done,j]:c.done.filter(x=>x!==j)
+ commit(c);$('totals').innerHTML=summary(c)
+ }
+}
+WebAssembly.instantiateStreaming(fetch('plans.wasm'),{}).then(({instance})=>{
+ engine=instance.exports
+ engine.__wasm_call_ctors?.()
+ render()
+}).catch(()=>{$('msg').textContent='Cannot start Bloom. Check the Blood WebAssembly build and browser console.'})

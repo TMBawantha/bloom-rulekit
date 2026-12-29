@@ -2,16 +2,11 @@
 
 ## Checked locally
 
-A fresh checkout at `e53df5a` lacks both web assets. With the separate prototype supplied, the [quickstart](../README.md) served the root page and app.js on loopback with HTTP 200 and byte-for-byte matches. The script passed Node syntax checking. These checks do not exercise browser behavior.
-
-Prototype SHA-256 identifiers
-
-- app.js `6e1c16871242b9033fc6264ba2455d3586a7f2c1d47014d2c39ac86410de8f0f`
-- index.html `ca3c2477d29c95fc5f4b37e7d84a5d1b26937686e820b82d662f904cf4e72e20`
+Blood 0.0.26 passed type checking and six VM tests covering the dinner balances, rounding and exclusions, seat overflow, team rotation, tasks and voting. JavaScript syntax passed. The WebAssembly build stopped at missing Clang. No integrated browser run or timing results are available.
 
 ## Reported manual browser checks
 
-The frontend team reported preview and apply for all five samples at 1265 × 715. They also clicked Undo. The captures predate final wording edits, so these results describe an earlier prototype run. No automated browser suite ran.
+Before the Blood migration, the frontend team reported preview and apply for all five samples at 1265 × 715. They also clicked Undo. The captures predate final wording edits, so these results describe an earlier prototype run. No automated browser suite ran.
 
 | Sample | Reported result |
 | --- | --- |
@@ -23,13 +18,13 @@ The frontend team reported preview and apply for all five samples at 1265 × 715
 
 A separate 375 × 844 report covered reload, Undo, exclusions, payer credit and mixed-language input. Repeat these checks after integration using the same host and port for reload.
 
-The prototype suggests one plan using keywords in the title and items. Try `split`, `වියදම්` and `salli` separately for expenses. This tests keyword matching only. There is no multiuser sync or connected model in this snapshot.
+The prototype suggests one plan using keywords in the title and items. Try `split`, `bill` and `expense` separately for expenses. This tests keyword matching only. There is no multiuser sync or connected model in this snapshot.
 
 ## Reproduce the balances
 
 Open a fresh Dinner sample. Nila pays Rs 3,600 for rice shared by five. Ravi pays Rs 900 for juice shared by everyone except Asha. Each rice share is Rs 720 and each juice share is Rs 225. Positive balances are owed to the payer.
 
-| Nila | Ravi | මල් | Dev | Asha |
+| Nila | Ravi | Mal | Dev | Asha |
 | ---: | ---: | ---: | ---: | ---: |
 | +2655 | −45 | −945 | −945 | −720 |
 
@@ -40,7 +35,7 @@ The arithmetic sums to zero. Keep the separate three-person expectation (+1950, 
 - Preview and apply each [example](architecture.md) with matching inputs. Reload on the same origin and compare lists and results.
 - Try broken JSON, an unknown type and an extra field. Confirm the active plan stays unchanged.
 - Once revisions exist, preview in two tabs, apply in one and reject the stale second apply. Undo and retry the old proposal. Check that no partial edits survive.
-- Compare equivalent requests such as “වියදම් බෙදමු”, “wiyadam bedamu” and “split expenses”. Record manual selection and planner output separately.
+- Check English suggestions for “split expenses” and “dinner bill”. Record manual selection and planner output separately.
 - Benchmark 1,000 registered rules in the runtime, separately from the UI input limit. Record runtime build, hardware, fixture, warmup, trial count, median and p95 elapsed time. No measurements yet.
 
-No Blood execution, Ollama integration or independent browser retest is claimed here.
+No browser execution of Blood, Ollama integration or independent browser retest is claimed here.

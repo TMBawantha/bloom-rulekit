@@ -16,9 +16,15 @@ Use distinct names and distinct item lines, up to 100 each. Seats require positi
 
 Storage is origin-specific and accessible to scripts on that origin. Avoid sensitive data and simultaneous edits in multiple tabs. A changed-input warning does not guarantee conflict protection.
 
+## Blood boundary
+
+The browser loads plans.wasm before rendering. JavaScript handles forms, storage and display. The Blood evaluate export consumes signed 64-bit integers for plan ID, people count and row count plus input and output slices. Plan IDs follow the table from zero. Expenses use cents, payer index and one exclusion flag per person per row. Seats use capacities, teams need no extra data, tasks use completion bits and votes use option indices with -1 for abstentions.
+
+Outputs are balances, vehicle indices (-1 waiting), team indices, task owners or vote counts respectively. The return value is the expense total, completed count or zero on other successes. Negative means rejection. There is no JavaScript calculation fallback.
+
 ## Proposed design
 
-A deterministic Blood runtime would evaluate built-in rules. An optional local Ollama planner would only suggest JSON. Keep the manual route available offline. Never grant model output permission to execute commands or write state. Validate meaning and permissions independently of the schema.
+An optional local Ollama planner would only suggest JSON. Keep the manual route available offline. Never grant model output permission to execute commands or write state. Validate meaning and permissions independently of the schema.
 
 A possible future proposal is `{"v":1,"base":17,"rules":["expenses","checklist"]}`. The current preview rejects this format. Capture canvas and revision outside the planner. Require a supported version and one to five unique allowed rule IDs. Reject conflicts and stale revisions, preview the result, then compare the revision again within an atomic save. Advance the revision on Undo to prevent replay.
 
