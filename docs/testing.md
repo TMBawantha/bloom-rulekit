@@ -9,6 +9,22 @@ Prototype SHA-256 identifiers
 - app.js `6e1c16871242b9033fc6264ba2455d3586a7f2c1d47014d2c39ac86410de8f0f`
 - index.html `ca3c2477d29c95fc5f4b37e7d84a5d1b26937686e820b82d662f904cf4e72e20`
 
+## Reported manual browser checks
+
+The frontend team reported preview and apply for all five samples at 1265 × 715. They also clicked Undo. The captures predate final wording edits, so these results describe an earlier prototype run. No automated browser suite ran.
+
+| Sample | Reported result |
+| --- | --- |
+| Dinner | Rs 4,500 split with the balances below |
+| Vehicle seats | 3 of 3 and 2 of 2 occupied |
+| Teams | Groups of 3 and 2 |
+| Party checklist | 0 of 3 complete |
+| Voting | 3 options |
+
+A separate 375 × 844 report covered reload, Undo, exclusions, payer credit and mixed-language input. Repeat these checks after integration using the same host and port for reload.
+
+The prototype suggests one plan using keywords in the title and items. Try `split`, `වියදම්` and `salli` separately for expenses. This tests keyword matching only. There is no multiuser sync or connected model in this snapshot.
+
 ## Reproduce the balances
 
 Open a fresh Dinner sample. Nila pays Rs 3,600 for rice shared by five. Ravi pays Rs 900 for juice shared by everyone except Asha. Each rice share is Rs 720 and each juice share is Rs 225. Positive balances are owed to the payer.
