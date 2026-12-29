@@ -43,3 +43,5 @@ No browser execution of Blood, Ollama integration or independent browser retest 
 The Node smoke check simulates a competing storage update without Web Locks. Undo must load the newer canvas, ignore the old button and restore the previous vote exactly once on a fresh click.
 
 Seat validation checks vehicle names separately from capacities. Entering `Van 3` and `Van 5` on separate lines must leave the preview closed and saved state unchanged. Use distinct names such as `Blue Van 3` and `Red Van 5`.
+
+The Blood expense evaluator checks every row before writing balances. Each exclusion flag must be 0 (included) or 1 (excluded), with at least one person included per row. Invalid expenses return -1 and leave the previous balances intact, even when a later row fails.
