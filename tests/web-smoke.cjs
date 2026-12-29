@@ -31,7 +31,17 @@ async function run(){
   for (const [i, value] of expected.entries()){
     js(`b = db.list[0] = {...blank(),sample:true,people:'Nila,Ravi,Mal,Dev,Asha',items:samples[${i}][1]}; openReview(${i})`)
     assert.ok(elements.out.innerHTML.includes(value), elements.out.innerHTML)
+    if (i === 0) {
+      const staleApply = elements.apply.onclick
+      const before = js('saved')
+      elements.back.onclick()
+      js('openReview(0)')
+      staleApply()
+      assert.equal(elements.review.open, true)
+      assert.equal(js('saved'), before)
+    }
     elements.apply.onclick()
+    assert.equal(js('b.active.i'), i)
   }
   elements.result.onchange({target:{dataset:{j:'0'},value:'1'}})
   js("b.people+=',Sam'; b.items='Beach\\nPark\\nCafé'; openReview(4)")
@@ -56,6 +66,6 @@ async function run(){
   assert.equal(js('b.active.votes[0]'), 1)
   assert.equal(js('b.title'), 'Updated elsewhere')
   assert.equal(js('saved'), storage.get(js('key')))
-  console.log('Five Wasm plans, vote persistence and stale undo passed')
+  console.log('Five Wasm plans, vote persistence and stale Apply and Undo passed')
 }
 run().catch(error=>{ console.error(error); process.exitCode=1 })

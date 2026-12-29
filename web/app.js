@@ -194,7 +194,7 @@ function openReview(i){
  refresh()
  }
  $('back').onclick=()=>$('review').close()
- $('apply').onclick=()=>{if(!$('review').open||$('apply').disabled)return
+ $('apply').onclick=function apply(){if($('apply').onclick!==apply||!$('review').open||$('apply').disabled)return
   $('review').close()
   if(base!==saved||canvas!==b){
    $('msg').textContent='Plan changed. Open a new preview.'
