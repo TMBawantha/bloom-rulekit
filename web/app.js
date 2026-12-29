@@ -171,6 +171,7 @@ function openReview(i){
  return i<2&&m?{label:m[1],n:Math.round(Number(m[2])*(i===0?100:1)),skip:[],payer:0,valid:i===0||!m[2].includes('.') }:{label:x}
  })
  if(i<2&&rows.some(r=>!r.valid||!r.n||r.n>1e12))return fail(hints[i]+' Enter positive numbers without commas.')
+ if(i===1&&new Set(rows.map(r=>r.label)).size!==rows.length)return fail('Give each vehicle a distinct name before its seat count.')
  const base=saved,canvas=b
  mode=i
  draft={i,people,rows,votes:people.map(()=>-1),done:[],source:[b.title,b.people,b.items]}

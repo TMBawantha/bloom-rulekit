@@ -41,3 +41,5 @@ The arithmetic sums to zero. Keep the separate three-person expectation (+1950, 
 No browser execution of Blood, Ollama integration or independent browser retest is claimed here.
 
 The Node smoke check simulates a competing storage update without Web Locks. Undo must load the newer canvas, ignore the old button and restore the previous vote exactly once on a fresh click.
+
+Seat validation checks vehicle names separately from capacities. Entering `Van 3` and `Van 5` on separate lines must leave the preview closed and saved state unchanged. Use distinct names such as `Blue Van 3` and `Red Van 5`.

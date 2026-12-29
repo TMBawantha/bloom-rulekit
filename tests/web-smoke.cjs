@@ -27,6 +27,12 @@ async function run(){
   js(source)
   await js('session')
   assert.ok(js('engine?.evaluate'))
+  elements.error = {scrollIntoView(){}}
+  const initialSave = js('saved')
+  js("b.people='Nila,Ravi'; b.items='Van 3\\nVan 5'; openReview(1)")
+  assert.match(elements.error.textContent, /distinct name/)
+  assert.ok(!elements.review?.open)
+  assert.equal(js('saved'), initialSave)
   const expected = ['Gets Rs 2655.00','Van · 3/3','Nila, Mal, Asha','0 / 3','0 votes']
   for (const [i, value] of expected.entries()){
     js(`b = db.list[0] = {...blank(),sample:true,people:'Nila,Ravi,Mal,Dev,Asha',items:samples[${i}][1]}; openReview(${i})`)
