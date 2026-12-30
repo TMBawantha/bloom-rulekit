@@ -47,3 +47,5 @@ Seat validation checks vehicle names separately from capacities. Entering `Van 3
 The Blood expense evaluator checks every row before writing balances. Each exclusion flag must be 0 (included) or 1 (excluded), with at least one person included per row. Invalid expenses return -1 and leave the previous balances intact, even when a later row fails.
 
 All five plans preserve the output buffer when evaluation returns -1. The regression reuses a populated buffer across invalid seat, team, checklist, vote and unknown plan inputs, then checks that a valid vote replaces the old totals.
+
+The Wasm smoke test removes a selected voting option. Apply stays blocked until confirmation, and backing out resets consent on the next preview. After confirming replacement, Undo must restore the full voting snapshot across reload.

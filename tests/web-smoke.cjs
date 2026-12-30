@@ -10,7 +10,15 @@ function load() {
   for (const id of Object.keys(elements)) delete elements[id]
   const context = vm.createContext({
     document: {querySelectorAll:()=>[], getElementById(id) {
-      if (id === 'acceptLoss') return null
+      if (id === 'acceptLoss') return elements.acceptLoss ?? null
+      if (id === 'review') return elements.review ??= {
+        set innerHTML(html){
+          this.html = html
+          elements.acceptLoss = html.includes('id=acceptLoss') ? {id:'acceptLoss',checked:false} : null
+        },
+        get innerHTML(){ return this.html },
+        showModal(){this.open = true}, close(){this.open = false}
+      }
       return elements[id] ??= {
         showModal(){this.open = true}, close(){this.open = false}
       }
@@ -72,6 +80,31 @@ async function run(){
   assert.equal(js('b.active.votes[0]'), 1)
   assert.equal(js('b.title'), 'Updated elsewhere')
   assert.equal(js('saved'), storage.get(js('key')))
-  console.log('Five Wasm plans, vote persistence and stale Apply and Undo passed')
+  // Removing the selected option requires consent for this preview alone.
+  const previous = js('JSON.stringify(b.active)')
+  js("b.items='Garden\\nMuseum'; save(); openReview(4)")
+  const beforeLoss = js('saved')
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.equal(elements.acceptLoss.checked, false)
+    assert.equal(elements.apply.disabled, true)
+    elements.apply.onclick()
+    assert.equal(elements.review.open, true)
+    assert.equal(storage.get(js('key')), beforeLoss)
+    elements.acceptLoss.checked = true
+    elements.review.onchange({target:elements.acceptLoss})
+    assert.equal(elements.apply.disabled, false)
+    if (attempt === 0) {
+      elements.back.onclick()
+      js('openReview(4)')
+    }
+  }
+  elements.apply.onclick()
+  assert.equal(js('b.active.votes[0]'), -1)
+  elements.undo.onclick()
+  js = load()
+  js(source)
+  await js('session')
+  assert.equal(js('JSON.stringify(b.active)'), previous)
+  console.log('Five Wasm plans, vote persistence, replacement consent and stale Apply and Undo passed')
 }
 run().catch(error=>{ console.error(error); process.exitCode=1 })
