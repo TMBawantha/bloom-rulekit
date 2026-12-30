@@ -116,9 +116,30 @@ async function run(){
       js('openReview(4)')
     }
   }
+  function rejectWrite(action) {
+    const snapshot = storage.get(js('key'))
+    assert.equal(js('JSON.stringify(db)'), snapshot)
+    const local = js('localStorage')
+    const write = local.setItem
+    local.setItem = () => { throw Error('Storage full') }
+    try { action() } finally { local.setItem = write }
+    assert.match(elements.msg.textContent, /Could not save/)
+    assert.equal(js('JSON.stringify(db)'), snapshot)
+    assert.equal(js('saved'), snapshot)
+    assert.equal(storage.get(js('key')), snapshot)
+  }
+  const depth = js('b.history.length')
+  rejectWrite(elements.apply.onclick)
+  assert.equal(elements.review.open, false)
+  js('openReview(4)')
+  elements.acceptLoss.checked = true
+  elements.review.onchange({target:elements.acceptLoss})
   elements.apply.onclick()
   assert.equal(js('b.active.votes[0]'), -1)
+  assert.equal(js('b.history.length'), depth + 1)
+  rejectWrite(elements.undo.onclick)
   elements.undo.onclick()
+  assert.equal(js('b.history.length'), depth)
   js = load(elements)
   js(source)
   await js('session')

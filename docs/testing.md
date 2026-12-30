@@ -51,3 +51,5 @@ All five plans preserve the output buffer when evaluation returns -1. The regres
 The Wasm smoke test removes a selected voting option. Apply stays blocked until confirmation, and backing out resets consent on the next preview. After confirming replacement, Undo must restore the full voting snapshot across reload.
 
 The Node smoke test simulates two tabs with separate Wasm instances and shared storage. When one tab votes while the other has a preview open, Apply must close the stale preview, report the conflict and load the winning snapshot without adding an Undo entry. No storage event is delivered in this test.
+
+The Node smoke test simulates full local storage during Apply and Undo. Each failed write must report the error and restore the entire saved snapshot, including revision and history. Retrying each operation after storage recovers must change history exactly once.
