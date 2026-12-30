@@ -6,7 +6,7 @@ const bytes = fs.readFileSync('web/plans.wasm')
 const source = fs.readFileSync('web/app.js', 'utf8')
 const storage = new Map()
 const elements = {}
-function load() {
+function load(elements) {
   for (const id of Object.keys(elements)) delete elements[id]
   const context = vm.createContext({
     document: {querySelectorAll:()=>[], getElementById(id) {
@@ -31,7 +31,7 @@ function load() {
   return code=>vm.runInContext(code,context)
 }
 async function run(){
-  let js = load()
+  let js = load(elements)
   js(source)
   await js('session')
   assert.ok(js('engine?.evaluate'))
@@ -60,11 +60,29 @@ async function run(){
   elements.result.onchange({target:{dataset:{j:'0'},value:'1'}})
   js("b.people+=',Sam'; b.items='Beach\\nPark\\nCafé'; openReview(4)")
   elements.apply.onclick()
-  js = load()
+  js = load(elements)
   js(source)
   await js('session')
   assert.deepEqual(Array.from(js('b.active.votes')), [0,-1,-1,-1,-1,-1])
   assert.match(elements.result.innerHTML,/Beach<\/span><b>1 vote</)
+  // A second tab votes after preview but before Apply, without a storage event.
+  js('openReview(4)')
+  assert.equal(elements.apply.disabled, false)
+  const otherElements = {}
+  const other = load(otherElements)
+  other(source)
+  await other('session')
+  otherElements.result.onchange({target:{dataset:{j:'0'},value:'2'}})
+  const competingSave = other('saved')
+  assert.equal(other('b.active.votes[0]'), 2)
+  elements.apply.onclick()
+  assert.equal(elements.review.open, false)
+  assert.match(elements.msg.textContent, /Another tab/)
+  assert.equal(storage.get(js('key')), competingSave)
+  assert.equal(js('JSON.stringify(db)'), competingSave)
+  // Undo the competing vote before testing the earlier option reorder.
+  elements.undo.onclick()
+  assert.equal(js("b.active.votes[0]"), 0)
   const oldUndo = elements.undo.onclick
   const latest = JSON.parse(js('saved'))
   latest.revision++
@@ -101,7 +119,7 @@ async function run(){
   elements.apply.onclick()
   assert.equal(js('b.active.votes[0]'), -1)
   elements.undo.onclick()
-  js = load()
+  js = load(elements)
   js(source)
   await js('session')
   assert.equal(js('JSON.stringify(b.active)'), previous)

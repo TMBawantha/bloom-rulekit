@@ -49,3 +49,5 @@ The Blood expense evaluator checks every row before writing balances. Each exclu
 All five plans preserve the output buffer when evaluation returns -1. The regression reuses a populated buffer across invalid seat, team, checklist, vote and unknown plan inputs, then checks that a valid vote replaces the old totals.
 
 The Wasm smoke test removes a selected voting option. Apply stays blocked until confirmation, and backing out resets consent on the next preview. After confirming replacement, Undo must restore the full voting snapshot across reload.
+
+The Node smoke test simulates two tabs with separate Wasm instances and shared storage. When one tab votes while the other has a preview open, Apply must close the stale preview, report the conflict and load the winning snapshot without adding an Undo entry. No storage event is delivered in this test.
