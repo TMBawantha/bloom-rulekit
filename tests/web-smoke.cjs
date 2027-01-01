@@ -83,12 +83,15 @@ async function run(){
   // Undo the competing vote before testing the earlier option reorder.
   elements.undo.onclick()
   assert.equal(js("b.active.votes[0]"), 0)
+  const staleVote = elements.result.onchange
   const oldUndo = elements.undo.onclick
   const latest = JSON.parse(js('saved'))
   latest.revision++
   latest.list[0].title = 'Updated elsewhere'
   storage.set(js('key'), JSON.stringify(latest))
   oldUndo()
+  staleVote({target:{dataset:{j:'0'},value:'1'}})
+  assert.equal(storage.get(js('key')), JSON.stringify(latest))
   assert.equal(js('b.title'), 'Updated elsewhere')
   assert.equal(js('JSON.stringify(db)'), JSON.stringify(latest))
   oldUndo()
@@ -144,6 +147,42 @@ async function run(){
   js(source)
   await js('session')
   assert.equal(js('JSON.stringify(b.active)'), previous)
+  const key = js('key')
+  const good = storage.get(key)
+  const broken = JSON.parse(good)
+  broken.list[broken.index].history.push({i: 4, people: [], rows: null})
+  const failures = [JSON.stringify(broken), '{', '{"index":2,"list":[]}']
+  const expense = {i:0, people:['A'], rows:[{label:'Tea', n:100, payer:0, skip:[]}]}
+  const valid = {...expense, source:['', ' A ', '\n Tea  1.00 \n']}
+  assert.equal(js(`validSnapshot(${JSON.stringify(valid)})`), true)
+  for (const input of [undefined, null, 'Tea 1', ['', 'A'], ['', 'A', 1],
+    ['', 'B', 'Tea 1'], ['', 'A', ''], ['', 'A', 'Tea 1\nRice 2'],
+    ['', 'A', 'Rice 1'], ['', 'A', 'Tea 2'], ['', 'A', 'Tea 1.000']]) {
+    for (const history of [false, true]) {
+      const data = JSON.parse(good)
+      const plan = data.list[data.index]
+      const snapshot = {...expense, source:input}
+      if (history) plan.history.push(snapshot)
+      else plan.active = snapshot
+      failures.push(JSON.stringify(data))
+    }
+  }
+  for (const invalid of failures) {
+    storage.set(key, invalid)
+    assert.equal(js('save()'), false)
+    assert.equal(js('saved'), good)
+    assert.equal(js('JSON.stringify(db)'), good)
+    assert.equal(storage.get(key), invalid)
+    const blocked = {}
+    const start = load(blocked)
+    start(source)
+    await start('session')
+    assert.match(blocked.msg.textContent, /Cannot read/)
+    assert.equal(blocked.boards.disabled, true)
+    assert.equal(storage.get(key), invalid)
+  }
+  storage.set(key, good)
+  assert.equal(js('save()'), true)
   console.log('Five Wasm plans, vote persistence, replacement consent and stale Apply and Undo passed')
 }
 run().catch(error=>{ console.error(error); process.exitCode=1 })

@@ -53,3 +53,13 @@ The Wasm smoke test removes a selected voting option. Apply stays blocked until 
 The Node smoke test simulates two tabs with separate Wasm instances and shared storage. When one tab votes while the other has a preview open, Apply must close the stale preview, report the conflict and load the winning snapshot without adding an Undo entry. No storage event is delivered in this test.
 
 The Node smoke test simulates full local storage during Apply and Undo. Each failed write must report the error and restore the entire saved snapshot, including revision and history. Retrying each operation after storage recovers must change history exactly once.
+
+### Unreadable local plans (#1, #5)
+
+The Node smoke test covers truncated JSON, an invalid canvas list, malformed voting history and expense snapshots in both active and Undo slots. Expense source must contain three strings. Parsed names and item lines must match the snapshot in order, including amounts in cents. Blank lines and surrounding whitespace are allowed.
+
+Startup must explain unreadable data and disable canvas selection. A competing invalid save must restore the last readable state. Both paths must leave stored bytes untouched. Saving can resume after storage is repaired.
+
+### Stale choices (#6)
+
+After another tab changes the plan and Undo refreshes it, invoking the old vote handler must leave storage and the refreshed plan unchanged.

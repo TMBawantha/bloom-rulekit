@@ -9,11 +9,61 @@ const samples=[
  ['Vote for a venue','Park\nBeach\nCafé']]
 const blank=()=>({title:'',people:'',items:'',kind:-1,history:[],active:null})
 const key='bloom.web.1'
-let saved=localStorage.getItem(key)
-const initial=()=>JSON.parse(saved)||{index:0,list:[blank()]}
-let db=initial(), b=db.list[db.index],draft,mode
+let saved,db,b,draft,mode
+const unreadable='Cannot read saved plans. Check browser storage before retrying.'
+function validSnapshot(snapshot){
+ if(snapshot===null)return true
+ const {i,people,rows,done,votes}=snapshot??{}
+ const bounded=list=>Array.isArray(list)&&list.length>0&&list.length<=100
+ const index=(n,list)=>Number.isInteger(n)&&n>=0&&n<list.length
+ if(!index(i,types)||!bounded(people)||!people.every(x=>typeof x==='string')||
+    !bounded(rows)||!rows.every(row=>typeof row?.label==='string'))return false
+ if(i===0){
+  const {source}=snapshot
+  if(!Array.isArray(source)||source.length!==3||!source.every(x=>typeof x==='string'))return false
+  const names=split(source[1],/[,\n]/),lines=split(source[2])
+  if(names.length!==people.length||new Set(names).size!==names.length||
+     names.some((name,j)=>name!==people[j])||lines.length!==rows.length||
+     new Set(lines).size!==lines.length)return false
+  if(!lines.every((line,j)=>{
+   const parsed=parseRow(i,line)
+   return parsed.valid&&parsed.label===rows[j].label&&parsed.n===rows[j].n
+  }))return false
+ }
+ if(i<2)return rows.every(row=>Number.isSafeInteger(row.n)&&row.n>0&&row.n<=1e12&&
+   (i===1||(index(row.payer,people)&&Array.isArray(row.skip)&&row.skip.length<people.length&&
+    row.skip.every(n=>index(n,people)))))
+ if(i===3)return Array.isArray(done)&&done.every(n=>index(n,rows))
+ if(i===4)return Array.isArray(votes)&&votes.length===people.length&&votes.every(n=>n===-1||index(n,rows))
+ return true
+}
+function readPlans(raw){
+ if(raw===null)return {index:0,list:[blank()]}
+ const data=JSON.parse(raw)
+ if(!Array.isArray(data?.list)||!Number.isInteger(data.index)||!data.list[data.index]||
+    !data.list.every(plan=>Array.isArray(plan?.history)&&
+      validSnapshot(plan.active)&&plan.history.every(validSnapshot)&&
+      [plan.title,plan.people,plan.items].every(value=>typeof value==='string')))
+  throw Error(unreadable)
+ return data
+}
+function startEditor(){
+ try{
+  const raw=localStorage.getItem(key)
+  db=readPlans(raw)
+  saved=raw
+  b=db.list[db.index]
+ }catch{
+  $('boards').disabled=true
+  $('msg').textContent=unreadable
+  return false
+ }
+ $('boards').disabled=false
+ render()
+ return true
+}
 function restore(message){
- db=initial()
+ db=readPlans(saved)
  b=db.list[db.index]
  if($('review').open)$('review').close()
  render()
@@ -23,6 +73,10 @@ function save(message=''){
  try{
   const latest=localStorage.getItem(key)
   if(latest!==saved){
+   try{readPlans(latest)}catch{
+    restore(unreadable)
+    return false
+   }
    saved=latest
    restore('Another tab changed these plans. Latest version loaded. Review your edit again.')
    return false
@@ -160,16 +214,17 @@ function carryChoices(old,next){
  return missing.length?'No match for '+missing.join(', ')+'. Applying drops their previous choices.'+
   (next.i===0?' Check exclusions and payers. Missing payers default to '+next.people[0]+'.':''):''
 }
+function parseRow(i,x){
+ let m=x.match(/^(.+?)\s+(\d+(?:\.\d{1,2})?)$/)
+ return i<2&&m?{label:m[1],n:Math.round(Number(m[2])*(i===0?100:1)),skip:[],payer:0,valid:i===0||!m[2].includes('.') }:{label:x}
+}
 function openReview(i){
  let {people,items}=data()
  if(!people.length||new Set(people).size!==people.length)return fail('Add people with distinct names.')
  if(i===2&&!items.length)items=['A','B']
  if(!items.length||([2,4].includes(i)&&items.length<2)||new Set(items).size!==items.length)return fail('Add distinct items. Teams and voting need at least two options.')
  if(people.length>100||items.length>100)return fail('Use up to 100 people and 100 items.')
- let rows=items.map(x=>{
- let m=x.match(/^(.+?)\s+(\d+(?:\.\d{1,2})?)$/)
- return i<2&&m?{label:m[1],n:Math.round(Number(m[2])*(i===0?100:1)),skip:[],payer:0,valid:i===0||!m[2].includes('.') }:{label:x}
- })
+ const rows=items.map(x=>parseRow(i,x))
  if(i<2&&rows.some(r=>!r.valid||!r.n||r.n>1e12))return fail(hints[i]+' Enter positive numbers without commas.')
  if(i===1&&new Set(rows.map(r=>r.label)).size!==rows.length)return fail('Give each vehicle a distinct name before its seat count.')
  const base=saved,canvas=b
@@ -248,7 +303,8 @@ function show(){
  let a=b.active
  $('result').innerHTML=`<h2>${names[a.i]}</h2><p id=stale ${JSON.stringify(a.source)===JSON.stringify([b.title,b.people,b.items])?'hidden':''}>Lists changed. Review to update this plan. Matching entries keep their choices. Undo restores the prior plan.</p><div id=totals>${summary(a)}</div>`+
  (a.i===3?a.rows.map((r,j)=>`<label><input type=checkbox data-j="${j}" ${a.done.includes(j)?'checked':''}>${esc(r.label)}</label>`).join(''):a.i===4?a.people.map((x,j)=>`<label>${esc(x)}<select data-j="${j}"><option value="-1">No vote</option>${opts(a.rows.map(r=>r.label),a.votes[j])}</select></label>`).join(''):'')
- $('result').onchange=e=>{
+ $('result').onchange=function change(e){
+ if($('result')?.onchange!==change)return
  let t=e.target,j=+t.dataset.j,c=structuredClone(b.active)
  if(c.i===4)c.votes[j]=+t.value
  else c.done=t.checked?[...c.done,j]:c.done.filter(x=>x!==j)
@@ -258,18 +314,14 @@ function show(){
 const session=WebAssembly.instantiateStreaming(fetch('plans.wasm'),{}).then(({instance})=>{
  engine=instance.exports
  engine.__wasm_call_ctors?.()
- if(!globalThis.navigator?.locks){render();return}
+ if(!globalThis.navigator?.locks){startEditor();return}
  $('boards').disabled=true
  return navigator.locks.request(key,{ifAvailable:true},lock=>{
   if(!lock){
    $('msg').textContent='Bloom is open in another tab. Close it and reload here to edit.'
    return
   }
-  saved=localStorage.getItem(key)
-  db=initial()
-  b=db.list[db.index]
-  $('boards').disabled=false
-  render()
+  if(!startEditor())return
   return new Promise(resolve=>window.addEventListener('pagehide',()=>resolve(),{once:true}))
  })
 }).catch(()=>{$('msg').textContent='Cannot start Bloom. Check the Blood WebAssembly build and browser console.'})
